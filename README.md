@@ -2,75 +2,88 @@
 
 **Computer vision · Content-based image retrieval · E-commerce**
 
-An AI/ML internship project that lets shoppers search a fashion catalog by uploading an image rather than typing product keywords. The system extracts visual features, compares them with catalog embeddings, and ranks the most visually similar products.
+An image-to-image product retrieval system inspired by the IntelliShop AI/ML internship project. Instead of typing keywords, a shopper can provide a query image, extract its visual representation, compare it with catalog embeddings, and retrieve visually similar products.
 
-> **Repository status:** Project case study and technical documentation. The application source code and dataset are not currently published in this repository, so this is not a runnable release.
+[Run the reference implementation](IMPLEMENTATION.md) · [API source](app.py) · [Search engine](search_index.py) · [Tests](test_search.py)
 
-## Project at a glance
+> **Repository status:** This repository contains the internship case study and a newly created, independent, runnable reference implementation. The original team source code, 6,000-image dataset, React application and evaluation results are not published here. The reference build uses an original synthetic catalog and an offline color-histogram baseline, with optional ResNet50 support.
 
-| Catalog used | Embedding size | Search results |
+## Internship project at a glance
+
+| Catalog used in internship | ResNet50 features | Matches returned |
 | :---: | :---: | :---: |
-| **6,000** product images | **2,048** features per image | **Top 8** matches |
+| **6,000** product images | **2,048** per image | **Top 8** |
 
-## My contribution
+### My contribution
+AI/ML engineering as part of a four-member team during the IBM internship program. My work focused on image representation and similarity retrieval: pretrained ResNet50 feature extraction, consistent preprocessing, embedding normalization, cosine similarity and ranking.
 
-AI/ML engineering as part of a four-member team during the IBM internship program. My work focused on the image representation and similarity-retrieval pipeline: pretrained ResNet50 feature extraction, consistent preprocessing, embedding normalization, cosine similarity and ranking.
-
-## System architecture
+## Architecture
 
 ```mermaid
 flowchart TB
-    subgraph Offline[Offline catalog preparation]
-      C[Product image catalog] --> P[Image preprocessing]
-      P --> R[Pretrained ResNet50]
-      R --> E[Normalized 2048-D embeddings]
-      E --> S[(Catalog embeddings and metadata)]
+    subgraph Offline[Catalog indexing]
+      C[Product images] --> P[Image preprocessing]
+      P --> R[Embedding adapter]
+      R --> E[Normalized vectors]
+      E --> S[(Catalog index)]
     end
-    subgraph Online[Online visual search]
-      U[Upload query image] --> A[FastAPI search endpoint]
-      A --> Q[Same preprocessing and ResNet50]
-      Q --> V[Query embedding]
+    subgraph Online[Visual search]
+      U[Upload image] --> A[FastAPI endpoint]
+      A --> Q[Same embedding adapter]
+      Q --> V[Query vector]
       V --> M[Cosine similarity and ranking]
       S --> M
-      M --> T[Top 8 products with similarity scores]
-      T --> F[React and TypeScript interface]
+      M --> T[Top K products with scores]
+      T --> F[Search interface]
     end
 ```
 
-## Why this approach?
+## Run the portfolio demo
 
-- **ResNet50:** Transfer learning provides meaningful visual representations without training a CNN from scratch.
-- **Embedding reuse:** Catalog features can be computed offline, avoiding repeated model inference during each search.
-- **Cosine similarity:** Compares embedding direction to rank visual matches; a higher similarity score indicates closer feature alignment, not a calibrated probability.
-- **Consistent preprocessing:** Uses the same transformation pipeline for catalog and query images to keep embeddings comparable.
+Requires Python 3.10 or newer. The following creates 12 synthetic product images and indexes them with a lightweight offline baseline.
 
-## Tech stack
+```bash
+python -m venv .venv
+# Activate the virtual environment before installing
+pip install -r requirements.txt
+python demo_catalog.py
+python build_index.py
+uvicorn app:app --reload
+```
 
-| Layer | Tools and methods |
+Open **http://127.0.0.1:8000**. Choose a generated image from the catalog folder and search. API documentation is available at '/docs'.
+
+### Optional deep-learning mode
+
+Install `requirements-resnet.txt`, provide authorized product images in the catalog directory, and run `python build_index.py --mode resnet50`. Restart the service. The pretrained model produces normalized 2,048-D vectors. Model weights download on first use. See [implementation guide](IMPLEMENTATION.md) for details and limitations.
+
+## Repository structure
+
+| Module | Responsibility |
 | --- | --- |
-| Computer vision | Python, pretrained ResNet50, image preprocessing |
-| Retrieval | Content-based image retrieval, normalized embeddings, cosine similarity |
-| API | FastAPI, REST |
-| Data | SQLite, SQLAlchemy, catalog metadata |
-| UI | React, TypeScript |
+| [app.py](app.py) | FastAPI endpoints and local web interface routes |
+| [embeddings.py](embeddings.py) | Image decoding, baseline features and optional ResNet50 |
+| [search_index.py](search_index.py) | Vector index and cosine similarity ranking |
+| [build_index.py](build_index.py) | Offline catalog indexing command |
+| [demo_catalog.py](demo_catalog.py) | Original synthetic product catalog generator |
+| [index.html](index.html) | Browser-based image upload and results |
+| [test_search.py](test_search.py) | Automated ranking, validation and API tests |
 
-## Search workflow
+## Testing
 
-1. Upload an image of a fashion item.
-2. The search service converts it to a normalized feature vector.
-3. The ranking engine compares this vector to the catalog embeddings.
-4. The API returns the eight highest-scoring product candidates for display.
+```bash
+python -m unittest -v test_search
+```
 
-## Evaluation and limitations
+Three tests passed locally: exact cosine ordering, invalid image handling, and synthetic catalog / API round-trip retrieval. ResNet50 mode requires optional dependencies and has not been tested in this environment.
 
-The project used a working catalog of 6,000 images. A meaningful evaluation should measure retrieval relevance (e.g., precision@8 or recall@8), inference latency and robustness to lighting, pose and background changes. Visual similarity does not guarantee identical products, size availability or category correctness. No independently reproducible benchmark or live demo is included here.
+## Technical choices
 
-## Further work
+- **ResNet50:** Transfer learning provides visual features without training a CNN from scratch.
+- **Offline indexing:** Catalog representations are computed once and reused.
+- **Cosine similarity:** A similarity measure used for ranking, not a probability.
+- **Consistent preprocessing:** The catalog and uploaded queries use the same extraction pipeline.
 
-- Publish authorized source code with dependency and setup instructions.
-- Add reproducible retrieval evaluation, demo screenshots and sample queries.
-- Explore approximate nearest-neighbor indexing for larger catalogs.
+**Internship stack:** Python, ResNet50, FastAPI, SQLite, SQLAlchemy, React and TypeScript. **Reference implementation:** Python, NumPy, Pillow, FastAPI, HTML and JavaScript, optional PyTorch/TorchVision.
 
----
-
-[Back to my portfolio](https://github.com/Vaishnavi-Yadav07) · [LinkedIn](https://www.linkedin.com/in/vaishnaviyadav07/)
+This is a learning and portfolio demonstration, not a deployed production service. No performance claim is made for the reference implementation.
